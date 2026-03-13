@@ -1,0 +1,87 @@
+specification {
+  element system
+  element service
+  element database
+  element entity
+
+  relationship stores
+  relationship fk
+}
+
+model {
+  flight_booking = system 'Flight Booking System' {
+    booking_service = service 'Booking Service' 'REST API, хранит бронирования'
+    flight_service = service 'Flight Service' 'gRPC API, управляет рейсами и местами'
+
+    booking_db = database 'Booking DB' {
+      booking = entity 'Booking' {
+        description '''
+          Booking принадлежит Booking Service.
+          Содержит пассажира, рейс, ссылку на резервацию мест SeatReservation во Flight Service, стоимость и статус.
+          Статусы: CONFIRMED, CANCELLED.
+        '''
+        metadata {
+          primary_key 'id'
+          foreign_keys 'flight_id -> Flight.id; seat_reservation_id -> SeatReservation.id'
+          constraints 'total_price > 0'
+        }
+      }
+    }
+
+    flight_db = database 'Flight DB' {
+      flight = entity 'Flight' {
+        description '''
+          Flight принадлежит Flight Service.
+          Содержит информацию об авиакомпании, маршруте, времени вылета,
+          цене билета и статусе рейса.
+          Статусы: SCHEDULED, CANCELLED, COMPLETED.
+        '''
+        metadata {
+          primary_key 'id'
+          constraints 'price > 0; available_seats > 0'
+        }
+      }
+
+      seat_reservation = entity 'SeatReservation' {
+        description '''
+          SeatReservation принадлежит Flight Service.
+          Привязана к конкретному рейсу и брони из Booking Service.
+          Хранит количество зарезервированных мест и статус резервации.
+          Статусы: ACTIVE, EXPIRED.
+        '''
+        metadata {
+          primary_key 'id'
+          foreign_keys 'flight_id -> Flight.id; booking_id -> Booking.id'
+          constraints 'seat_count > 0'
+        }
+      }
+    }
+
+    booking_service .stores booking_db 'хранит Booking'
+    flight_service .stores flight_db 'хранит Flight и SeatReservation'
+
+    booking_db.booking .fk flight_db.flight 'booking.flight_id -> flight.id'
+    booking_db.booking .fk flight_db.seat_reservation 'booking.seat_reservation_id -> seat_reservation.id'
+    flight_db.seat_reservation .fk flight_db.flight 'seat_reservation.flight_id -> flight.id'
+  }
+}
+
+views {
+  view er_3nf {
+    title 'ER-диаграмма в 3NF'
+    description '''
+      Диаграмма отражает пункт 2 задания:
+      три основные сущности, их принадлежность к сервисам и БД,
+      а также ключевые ограничения целостности.
+    '''
+    include
+      flight_booking.booking_service,
+      flight_booking.flight_service,
+      flight_booking.booking_db,
+      flight_booking.booking_db.booking,
+      flight_booking.flight_db,
+      flight_booking.flight_db.flight,
+      flight_booking.flight_db.seat_reservation
+    autoLayout LeftRight
+  }
+}
