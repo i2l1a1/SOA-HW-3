@@ -17,12 +17,13 @@ model {
       booking = entity 'Booking' {
         description '''
           Booking принадлежит Booking Service.
-          Содержит пассажира, рейс, ссылку на резервацию мест SeatReservation во Flight Service, стоимость и статус.
+          Данные пассажира (passenger_name, passenger_email, user_id), ссылка на рейс (flight_id),
+          ссылка на резервацию во Flight Service (seat_reservation_id), количество мест (через резервацию), стоимость (total_price).
           Статусы: CONFIRMED, CANCELLED.
         '''
         metadata {
           primary_key 'id'
-          foreign_keys 'flight_id -> Flight.id; seat_reservation_id -> SeatReservation.id'
+          foreign_keys 'flight_id -> Flight.id; seat_reservation_id -> SeatReservation.id (логические ссылки)'
           constraints 'total_price > 0'
         }
       }
@@ -32,26 +33,29 @@ model {
       flight = entity 'Flight' {
         description '''
           Flight принадлежит Flight Service.
-          Содержит информацию об авиакомпании, маршруте, времени вылета,
-          цене билета и статусе рейса.
-          Статусы: SCHEDULED, CANCELLED, COMPLETED.
+          Авиакомпания, маршрут (аэропорты вылета/прилёта IATA: origin_airport, destination_airport),
+          время вылета и прилёта, общее и доступное количество мест (total_seats, available_seats),
+          цена билета (price_cents), статус рейса.
+          Статусы: SCHEDULED, DEPARTED, CANCELLED, COMPLETED.
+          Комбинация номера рейса и даты вылета уникальна (бизнес-правило).
         '''
         metadata {
           primary_key 'id'
-          constraints 'price > 0; available_seats > 0'
+          constraints 'price_cents > 0; total_seats > 0; available_seats >= 0'
         }
       }
 
       seat_reservation = entity 'SeatReservation' {
         description '''
           SeatReservation принадлежит Flight Service.
-          Привязана к конкретному рейсу и брони из Booking Service.
-          Хранит количество зарезервированных мест и статус резервации.
-          Статусы: ACTIVE, EXPIRED.
+          Привязана к рейсу и к бронированию из Booking Service (booking_id).
+          Количество зарезервированных мест (seat_count), статус резервации.
+          Статусы: ACTIVE, RELEASED, EXPIRED.
+          Одному бронированию соответствует ровно одна резервация.
         '''
         metadata {
           primary_key 'id'
-          foreign_keys 'flight_id -> Flight.id; booking_id -> Booking.id'
+          foreign_keys 'flight_id -> Flight.id; booking_id -> Booking.id (логическая ссылка)'
           constraints 'seat_count > 0'
         }
       }
