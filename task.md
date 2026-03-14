@@ -137,8 +137,8 @@ Booking Service реализует retry для gRPC-вызовов в Flight Se
 
 Redis запущен в отказоустойчивой конфигурации внутри docker-compose
 
-- Cluster: 3 master + sentinel
-- Sentinel — master + реплика + sentinel
+- Sentinel - мастер + реплика + sentinel.
+- Cluster - минимум 3 мастер-ноды.
 
 Требования:
 - Код приложения использует клиент с поддержкой Sentinel/Cluster.
