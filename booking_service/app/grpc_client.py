@@ -1,9 +1,23 @@
 import os
+import time
 from datetime import datetime
 
 import grpc
 import flight_service_pb2
 import flight_service_pb2_grpc
+
+RETRY_CODES = (grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED)
+BACKOFF_S = (0.1, 0.2, 0.4)
+
+
+def _with_retry(fn):
+    for attempt in range(3):
+        try:
+            return fn()
+        except grpc.RpcError as e:
+            if e.code() not in RETRY_CODES or attempt == 2:
+                raise
+            time.sleep(BACKOFF_S[attempt])
 
 
 def to_proto_timestamp(dt=None):
@@ -37,7 +51,7 @@ def search_flights(origin: str, destination: str, date=None):
     )
     with _channel() as ch:
         stub = flight_service_pb2_grpc.FlightServiceStub(ch)
-        resp = stub.SearchFlights(req, metadata=_metadata())
+        resp = _with_retry(lambda: stub.SearchFlights(req, metadata=_metadata()))
     return resp.flights
 
 
@@ -45,7 +59,7 @@ def get_flight(flight_id: str):
     req = flight_service_pb2.GetFlightRequest(flight_id=flight_id)
     with _channel() as ch:
         stub = flight_service_pb2_grpc.FlightServiceStub(ch)
-        resp = stub.GetFlight(req, metadata=_metadata())
+        resp = _with_retry(lambda: stub.GetFlight(req, metadata=_metadata()))
     return resp.flight
 
 
@@ -63,7 +77,7 @@ def create_flight(airline: str, origin_airport: str, destination_airport: str,
     )
     with _channel() as ch:
         stub = flight_service_pb2_grpc.FlightServiceStub(ch)
-        resp = stub.CreateFlight(req, metadata=_metadata())
+        resp = _with_retry(lambda: stub.CreateFlight(req, metadata=_metadata()))
     return resp.flight
 
 
@@ -75,7 +89,7 @@ def reserve_seats(flight_id: str, seat_count: int, booking_id: str):
     )
     with _channel() as ch:
         stub = flight_service_pb2_grpc.FlightServiceStub(ch)
-        resp = stub.ReserveSeats(req, metadata=_metadata())
+        resp = _with_retry(lambda: stub.ReserveSeats(req, metadata=_metadata()))
     return resp.reservation
 
 
@@ -83,7 +97,7 @@ def release_reservation(booking_id: str):
     req = flight_service_pb2.ReleaseReservationRequest(booking_id=booking_id)
     with _channel() as ch:
         stub = flight_service_pb2_grpc.FlightServiceStub(ch)
-        resp = stub.ReleaseReservation(req, metadata=_metadata())
+        resp = _with_retry(lambda: stub.ReleaseReservation(req, metadata=_metadata()))
     return resp.reservation
 
 

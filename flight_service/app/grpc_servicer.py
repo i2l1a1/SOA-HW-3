@@ -152,6 +152,12 @@ class FlightServicer(flight_service_pb2_grpc.FlightServiceServicer):
     def ReserveSeats(self, request, context):
         db = SessionLocal()
         try:
+            existing = db.query(SeatReservation).filter(
+                SeatReservation.booking_id == request.booking_id,
+                SeatReservation.status == "ACTIVE",
+            ).first()
+            if existing:
+                return flight_service_pb2.ReserveSeatsResponse(reservation=_reservation_to_proto(existing))
             flight = db.query(Flight).filter(Flight.id == request.flight_id).with_for_update().first()
             if not flight:
                 context.set_code(grpc.StatusCode.NOT_FOUND)
