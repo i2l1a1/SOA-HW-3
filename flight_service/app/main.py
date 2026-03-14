@@ -1,3 +1,4 @@
+import logging
 import os
 from concurrent import futures
 
@@ -8,6 +9,7 @@ from app.grpc_servicer import FlightServicer
 
 
 def run():
+    logging.basicConfig(level=logging.INFO)
     server = grpc.server(
         futures.ThreadPoolExecutor(max_workers=10),
         interceptors=[AuthInterceptor()],

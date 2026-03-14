@@ -21,6 +21,11 @@ services:
     volumes:
       - booking_db_data:/var/lib/postgresql/data
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
   flyway_flight:
     image: flyway/flyway:10-alpine
     command: -url=jdbc:postgresql://flight_db:5432/flight_db -user=flight -password=flight -locations=filesystem:/flyway/sql -connectRetries=60 -baselineOnMigrate=true migrate
@@ -47,9 +52,12 @@ services:
       FLIGHT_DATABASE_URL: postgresql://flight:flight@flight_db:5432/flight_db
       FLIGHT_GRPC_PORT: "50051"
       FLIGHT_SERVICE_API_KEY: ${FLIGHT_SERVICE_API_KEY:-flight-service-secret}
+      REDIS_URL: redis://redis:6379/0
     depends_on:
       flyway_flight:
         condition: service_completed_successfully
+      redis:
+        condition: service_started
     ports:
       - "50051:50051"
 

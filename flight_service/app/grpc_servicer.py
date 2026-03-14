@@ -6,6 +6,14 @@ import flight_service_pb2
 import flight_service_pb2_grpc
 
 from sqlalchemy import func
+from app.cache import (
+    get_flight as cache_get_flight,
+    set_flight as cache_set_flight,
+    get_search as cache_get_search,
+    set_search as cache_set_search,
+    invalidate_flight as cache_invalidate_flight,
+    invalidate_search_keys as cache_invalidate_search,
+)
 from app.database import SessionLocal
 from app.models import Flight, SeatReservation
 
@@ -67,6 +75,16 @@ def _reservation_status_to_proto(s):
 
 class FlightServicer(flight_service_pb2_grpc.FlightServiceServicer):
     def SearchFlights(self, request, context):
+        origin = request.origin_airport or ""
+        destination = request.destination_airport or ""
+        date_str = (
+            datetime.utcfromtimestamp(request.departure_date.seconds).strftime("%Y-%m-%d")
+            if request.departure_date and request.departure_date.seconds
+            else ""
+        )
+        cached = cache_get_search(origin, destination, date_str)
+        if cached:
+            return flight_service_pb2.SearchFlightsResponse.FromString(cached)
         db = SessionLocal()
         try:
             q = db.query(Flight).filter(Flight.status == "SCHEDULED")
@@ -78,13 +96,18 @@ class FlightServicer(flight_service_pb2_grpc.FlightServiceServicer):
                 d = datetime.utcfromtimestamp(request.departure_date.seconds).date()
                 q = q.filter(func.date(Flight.departure_time) == d)
             flights = q.all()
-            return flight_service_pb2.SearchFlightsResponse(
+            resp = flight_service_pb2.SearchFlightsResponse(
                 flights=[_flight_to_proto(f) for f in flights]
             )
+            cache_set_search(origin, destination, date_str, resp.SerializeToString())
+            return resp
         finally:
             db.close()
 
     def GetFlight(self, request, context):
+        cached = cache_get_flight(request.flight_id)
+        if cached:
+            return flight_service_pb2.GetFlightResponse.FromString(cached)
         db = SessionLocal()
         try:
             flight = db.query(Flight).filter(Flight.id == request.flight_id).first()
@@ -92,7 +115,9 @@ class FlightServicer(flight_service_pb2_grpc.FlightServiceServicer):
                 context.set_code(grpc.StatusCode.NOT_FOUND)
                 context.set_details("Flight not found")
                 return flight_service_pb2.GetFlightResponse()
-            return flight_service_pb2.GetFlightResponse(flight=_flight_to_proto(flight))
+            resp = flight_service_pb2.GetFlightResponse(flight=_flight_to_proto(flight))
+            cache_set_flight(request.flight_id, resp.SerializeToString())
+            return resp
         finally:
             db.close()
 
@@ -147,6 +172,8 @@ class FlightServicer(flight_service_pb2_grpc.FlightServiceServicer):
             db.add(res)
             db.commit()
             db.refresh(res)
+            cache_invalidate_flight(request.flight_id)
+            cache_invalidate_search()
             return flight_service_pb2.ReserveSeatsResponse(reservation=_reservation_to_proto(res))
         except Exception as e:
             db.rollback()
@@ -171,6 +198,8 @@ class FlightServicer(flight_service_pb2_grpc.FlightServiceServicer):
             res.status = "RELEASED"
             db.commit()
             db.refresh(res)
+            cache_invalidate_flight(res.flight_id)
+            cache_invalidate_search()
             return flight_service_pb2.ReleaseReservationResponse(reservation=_reservation_to_proto(res))
         except Exception as e:
             db.rollback()
