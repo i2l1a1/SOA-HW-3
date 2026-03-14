@@ -46,6 +46,7 @@ services:
     environment:
       FLIGHT_DATABASE_URL: postgresql://flight:flight@flight_db:5432/flight_db
       FLIGHT_GRPC_PORT: "50051"
+      FLIGHT_SERVICE_API_KEY: ${FLIGHT_SERVICE_API_KEY:-flight-service-secret}
     depends_on:
       flyway_flight:
         condition: service_completed_successfully
@@ -60,6 +61,7 @@ services:
       BOOKING_DATABASE_URL: postgresql://booking:booking@booking_db:5432/booking_db
       FLIGHT_GRPC_HOST: flight_service
       FLIGHT_GRPC_PORT: "50051"
+      FLIGHT_GRPC_API_KEY: ${FLIGHT_SERVICE_API_KEY:-flight-service-secret}
     volumes:
       - ./booking_service/app:/app/app
       - ./flight_service_pb2.py:/app/flight_service_pb2.py

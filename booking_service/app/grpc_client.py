@@ -24,6 +24,11 @@ def _channel():
     return grpc.insecure_channel(f"{host}:{port}")
 
 
+def _metadata():
+    key = os.environ.get("FLIGHT_GRPC_API_KEY", "")
+    return [("x-api-key", key)] if key else []
+
+
 def search_flights(origin: str, destination: str, date=None):
     req = flight_service_pb2.SearchFlightsRequest(
         origin_airport=origin,
@@ -32,7 +37,7 @@ def search_flights(origin: str, destination: str, date=None):
     )
     with _channel() as ch:
         stub = flight_service_pb2_grpc.FlightServiceStub(ch)
-        resp = stub.SearchFlights(req)
+        resp = stub.SearchFlights(req, metadata=_metadata())
     return resp.flights
 
 
@@ -40,7 +45,7 @@ def get_flight(flight_id: str):
     req = flight_service_pb2.GetFlightRequest(flight_id=flight_id)
     with _channel() as ch:
         stub = flight_service_pb2_grpc.FlightServiceStub(ch)
-        resp = stub.GetFlight(req)
+        resp = stub.GetFlight(req, metadata=_metadata())
     return resp.flight
 
 
@@ -58,7 +63,7 @@ def create_flight(airline: str, origin_airport: str, destination_airport: str,
     )
     with _channel() as ch:
         stub = flight_service_pb2_grpc.FlightServiceStub(ch)
-        resp = stub.CreateFlight(req)
+        resp = stub.CreateFlight(req, metadata=_metadata())
     return resp.flight
 
 
@@ -70,7 +75,7 @@ def reserve_seats(flight_id: str, seat_count: int, booking_id: str):
     )
     with _channel() as ch:
         stub = flight_service_pb2_grpc.FlightServiceStub(ch)
-        resp = stub.ReserveSeats(req)
+        resp = stub.ReserveSeats(req, metadata=_metadata())
     return resp.reservation
 
 
@@ -78,7 +83,7 @@ def release_reservation(booking_id: str):
     req = flight_service_pb2.ReleaseReservationRequest(booking_id=booking_id)
     with _channel() as ch:
         stub = flight_service_pb2_grpc.FlightServiceStub(ch)
-        resp = stub.ReleaseReservation(req)
+        resp = stub.ReleaseReservation(req, metadata=_metadata())
     return resp.reservation
 
 
