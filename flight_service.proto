@@ -4,11 +4,15 @@ package flight.v1;
 
 option go_package = "flight/v1;flightv1";
 
-import "google/protobuf/timestamp.proto";
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
 
 service FlightService {
   rpc SearchFlights(SearchFlightsRequest) returns (SearchFlightsResponse);
   rpc GetFlight(GetFlightRequest) returns (GetFlightResponse);
+  rpc CreateFlight(CreateFlightRequest) returns (CreateFlightResponse);
   rpc ReserveSeats(ReserveSeatsRequest) returns (ReserveSeatsResponse);
   rpc ReleaseReservation(ReleaseReservationRequest) returns (ReleaseReservationResponse);
 }
@@ -18,8 +22,8 @@ message Flight {
   string airline = 2;
   string origin_airport = 3;
   string destination_airport = 4;
-  google.protobuf.Timestamp departure_time = 5;
-  google.protobuf.Timestamp arrival_time = 6;
+  Timestamp departure_time = 5;
+  Timestamp arrival_time = 6;
   int64 price_cents = 7;
   FlightStatus status = 8;
   int32 total_seats = 9;
@@ -51,13 +55,13 @@ enum SeatReservationStatus {
 
 message ErrorStatus {
   string message = 1;
-  google.protobuf.Timestamp occurred_at = 2;
+  Timestamp occurred_at = 2;
 }
 
 message SearchFlightsRequest {
   string origin_airport = 1;
   string destination_airport = 2;
-  google.protobuf.Timestamp departure_date = 3;
+  Timestamp departure_date = 3;
 }
 
 message SearchFlightsResponse {
@@ -69,6 +73,20 @@ message GetFlightRequest {
 }
 
 message GetFlightResponse {
+  Flight flight = 1;
+}
+
+message CreateFlightRequest {
+  string airline = 1;
+  string origin_airport = 2;
+  string destination_airport = 3;
+  Timestamp departure_time = 4;
+  Timestamp arrival_time = 5;
+  int64 price_cents = 6;
+  int32 total_seats = 7;
+}
+
+message CreateFlightResponse {
   Flight flight = 1;
 }
 

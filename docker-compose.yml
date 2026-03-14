@@ -1,0 +1,77 @@
+services:
+  flight_db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: flight
+      POSTGRES_PASSWORD: flight
+      POSTGRES_DB: flight_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - flight_db_data:/var/lib/postgresql/data
+
+  booking_db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: booking
+      POSTGRES_PASSWORD: booking
+      POSTGRES_DB: booking_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - booking_db_data:/var/lib/postgresql/data
+
+  flyway_flight:
+    image: flyway/flyway:10-alpine
+    command: -url=jdbc:postgresql://flight_db:5432/flight_db -user=flight -password=flight -locations=filesystem:/flyway/sql -connectRetries=60 -baselineOnMigrate=true migrate
+    volumes:
+      - ./flyway/flight:/flyway/sql
+    depends_on:
+      flight_db:
+        condition: service_started
+
+  flyway_booking:
+    image: flyway/flyway:10-alpine
+    command: -url=jdbc:postgresql://booking_db:5432/booking_db -user=booking -password=booking -locations=filesystem:/flyway/sql -connectRetries=60 -baselineOnMigrate=true migrate
+    volumes:
+      - ./flyway/booking:/flyway/sql
+    depends_on:
+      booking_db:
+        condition: service_started
+
+  flight_service:
+    build:
+      context: .
+      dockerfile: flight_service/Dockerfile
+    environment:
+      FLIGHT_DATABASE_URL: postgresql://flight:flight@flight_db:5432/flight_db
+      FLIGHT_GRPC_PORT: "50051"
+    depends_on:
+      flyway_flight:
+        condition: service_completed_successfully
+    ports:
+      - "50051:50051"
+
+  booking_service:
+    build:
+      context: .
+      dockerfile: booking_service/Dockerfile
+    environment:
+      BOOKING_DATABASE_URL: postgresql://booking:booking@booking_db:5432/booking_db
+      FLIGHT_GRPC_HOST: flight_service
+      FLIGHT_GRPC_PORT: "50051"
+    volumes:
+      - ./booking_service/app:/app/app
+      - ./flight_service_pb2.py:/app/flight_service_pb2.py
+      - ./flight_service_pb2_grpc.py:/app/flight_service_pb2_grpc.py
+    depends_on:
+      flyway_booking:
+        condition: service_completed_successfully
+      flight_service:
+        condition: service_started
+    ports:
+      - "8000:8000"
+
+volumes:
+  flight_db_data:
+  booking_db_data:
