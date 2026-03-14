@@ -165,7 +165,7 @@ class FlightServicer(flight_service_pb2_grpc.FlightServiceServicer):
                 context.set_code(grpc.StatusCode.NOT_FOUND)
                 context.set_details("Reservation not found")
                 return flight_service_pb2.ReleaseReservationResponse()
-            flight = db.query(Flight).filter(Flight.id == res.flight_id).first()
+            flight = db.query(Flight).filter(Flight.id == res.flight_id).with_for_update().first()
             if flight:
                 flight.available_seats += res.seat_count
             res.status = "RELEASED"
