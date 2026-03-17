@@ -17,7 +17,7 @@ docker-compose up --build
     "price_cents": 5000000,
     "status": "SCHEDULED",
     "total_seats": 1000,
-    "available_seats": 900
+    "available_seats": 1000
 }
 ```
 
